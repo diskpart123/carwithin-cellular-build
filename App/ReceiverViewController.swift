@@ -2066,7 +2066,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private func refreshNetworkSummary() {
         let name = ssidField.text ?? ""
         connectionHelp.isHidden = false
-        if needsNetworkDetails, !name.isEmpty {
+        if cellularStandaloneMode {
+            networkSummary.text = CWL("蜂窝直连模式：无需 Wi-Fi 预设。")
+        } else if needsNetworkDetails, !name.isEmpty {
             networkSummary.text = CWL("CarPlay Wi-Fi 预设：{1}", [String(describing: name)])
         } else if needsNetworkDetails {
             networkSummary.text = CWL("请在设置中添加或选择 Wi-Fi 预设。")
@@ -2134,7 +2136,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         } catch { passwordStatus.text = CWL("无法删除 Wi-Fi 预设：{1}", [String(describing: error.localizedDescription)]) }
     }
     private func saveSettings(_ config: ReceiverConfiguration) -> Bool {
-        let saveWiFi = needsNetworkDetails
+        // 蜂窝直连不写 Wi-Fi 预设，避免把占位 ssid 持久化成幽灵预设。
+        let saveWiFi = needsNetworkDetails && !cellularStandaloneMode
         do { if saveWiFi { try WiFiCredentials.save(config.password, for: config.ssid) } }
         catch { statusLabel.text = CWL("无法安全保存 Wi-Fi 密码，请重试。"); return false }
         if saveWiFi {

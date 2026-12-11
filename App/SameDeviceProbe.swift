@@ -78,9 +78,16 @@ final class SameDeviceProbe {
         receivedVideo = true
     }
     private func requestSession(_ configuration: ReceiverConfiguration) throws {
-        let wifi = try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
-        try send(AccessoryMessages.startSession(address: configuration.address, port: configuration.port,
-            deviceID: configuration.deviceID, wifi: wifi))
+        if configuration.suppressWiFiGroup {
+            // 同机蜂窝直连：本地模式不得提供虚构的 Wi-Fi 凭证（见 AccessoryMessagesTests）。
+            // 只发 address/port，iOS 直接在 127.0.0.1 上回连本机监听器，不走 Wi-Fi 关联。
+            try send(AccessoryMessages.startSession(address: configuration.address, port: configuration.port,
+                deviceID: configuration.deviceID))
+        } else {
+            let wifi = try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
+            try send(AccessoryMessages.startSession(address: configuration.address, port: configuration.port,
+                deviceID: configuration.deviceID, wifi: wifi))
+        }
     }
     private func stage(_ message: String) { onLog?(message); onStage?(message) }
     private func finish(_ message: String) { onLog?(message); stop(); onFinished?(message) }

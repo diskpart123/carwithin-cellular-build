@@ -2376,6 +2376,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 ssid: effectiveSSID, password: password, wifiChannel: channel, audioEnabled: soundOutput != .phone || audioRequiredForInstrument,
                 videoOutputPort: outputPort, secureVideoOutputPort: httpsPort,
                 deviceID: ReceiverConfiguration.persistentDeviceID())
+            // 蜂窝直连：startSession 去掉虚构 Wi-Fi 组，本地模式只发 address/port。
+            config.suppressWiFiGroup = cellularStandaloneMode
             if !restartingAutomatically {
                 autoRestarts = 0; lightLevel = 0; reportedScreen = nil; primaryViewer = nil
                 browserBackgroundRecovery = .ready

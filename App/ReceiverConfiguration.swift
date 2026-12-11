@@ -154,7 +154,9 @@ struct ReceiverConfiguration {
     /// 其次任意本机非回环地址，最后退回回环地址；普通模式仍严格取 Wi-Fi(en0)。
     static func localCarPlayAddress(cellularStandalone: Bool) -> String? {
         if cellularStandalone {
-            return cellularIPv4Address() ?? localIPv4Addresses().first ?? "127.0.0.1"
+            // 蜂窝直连：直接回连本机回环，不依赖 Wi-Fi 或蜂窝接口是否可达。
+            // App 的 TCP 监听器绑定所有网卡，127.0.0.1 必然可达。
+            return "127.0.0.1"
         }
         return wifiIPv4Address()
     }

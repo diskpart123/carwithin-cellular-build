@@ -8,6 +8,8 @@ struct ReceiverConfiguration {
     var address: String
     var ssid: String
     var password: String
+    /// 同机蜂窝直连：startSession 不携带虚构的 Wi-Fi 无线组，只发 address/port。
+    var suppressWiFiGroup = false
     var port: UInt16 = 7000
     var width = 1280
     var height = 720

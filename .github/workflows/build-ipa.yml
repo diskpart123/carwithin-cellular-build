@@ -1,0 +1,71 @@
+name: Build CarWithin Cellular IPA
+
+# 手动触发编译。产出 unsigned IPA（带 MFi 身份、已开启蜂窝直连改造），下载后自行签名安装。
+# MFi 身份在运行时从上游官方公开 release 的 IPA 中提取——不进本仓库、不上传任何私钥。
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      # 从上游官方 v1.1.2 unsigned IPA 提取 MFi 身份三件套，放到 App/BundledIdentity/。
+      # 官方 IPA 与本仓库版本同源，身份文件 SHA256 一致。
+      - name: Fetch MFi identity from official release
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o official.ipa \
+            https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-unsigned.ipa
+          mkdir -p App/BundledIdentity _official_unzip
+          unzip -q official.ipa -d _official_unzip
+          APPDIR=$(find _official_unzip/Payload -maxdepth 1 -type d -name '*.app' | head -1)
+          for f in certificate.p7b leaf.cer private.x963; do
+            test -f "$APPDIR/$f" || { echo "::error::官方 IPA 缺少 $f"; exit 1; }
+            cp "$APPDIR/$f" "App/BundledIdentity/$f"
+          done
+          rm -rf _official_unzip official.ipa
+          echo "MFi identity staged from official release."
+
+      # 重新生成工程，把 App/BundledIdentity/ 里的 MFi 身份编进 app bundle。
+      # Bundle ID 与原 IPA 一致，覆盖安装可保留数据。
+      - name: Generate Xcode project
+        env:
+          TDS_BUNDLE_IDENTIFIER: com.hanlinzhou.SameDeviceCarPlayPoC
+        run: python3 Tools/generate_project.py
+
+      # CODE_SIGNING_ALLOWED=NO 产出 unsigned app，签名留给用户自己做。
+      - name: Build unsigned app
+        env:
+          TDS_BUNDLE_IDENTIFIER: com.hanlinzhou.SameDeviceCarPlayPoC
+        run: |
+          xcodebuild -project TDSCarKit.xcodeproj \
+            -scheme TDSCarKit \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build \
+            clean build
+
+      - name: Package IPA
+        run: |
+          APP="$(pwd)/build/Build/Products/Release-iphoneos/TDSCarKit.app"
+          test -d "$APP" || { echo "::error::编译产物不存在: $APP"; exit 1; }
+          mkdir -p package/Payload
+          cp -R "$APP" package/Payload/
+          cd package
+          zip -qry ../CarWithin-1.1.2-cellular-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-cellular-unsigned
+          path: CarWithin-1.1.2-cellular-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

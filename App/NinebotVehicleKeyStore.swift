@@ -41,6 +41,13 @@ struct NinebotVehicleKeyStore {
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure.system(status) }
     }
 
+    /// Validate that a stored key is either absent or a valid 16/32-byte key.
+    /// Kept as a separate function so the type checker does not time out on the guard below.
+    private static func isValidKeyLength(_ key: Data?) -> Bool {
+        guard let key else { return true }
+        return key.count == 32 || key.count == 16
+    }
+
     func load(for id: UUID) throws -> Record {
         var query = baseQuery(id)
         query[kSecReturnData as String] = true
@@ -50,8 +57,10 @@ struct NinebotVehicleKeyStore {
         if status == errSecItemNotFound { return Record() }
         guard status == errSecSuccess else { throw Failure.system(status) }
         guard let data = result as? Data,
-              let record = try? JSONDecoder().decode(Record.self, from: data),
-              [record.confirmedKey, record.pendingKey].allSatisfy({ $0 == nil || $0!.count == 32 || $0!.count == 16 })
+              let record = try? JSONDecoder().decode(Record.self, from: data)
+        else { throw Failure.invalidRecord }
+        guard Self.isValidKeyLength(record.confirmedKey),
+              Self.isValidKeyLength(record.pendingKey)
         else { throw Failure.invalidRecord }
         return record
     }
